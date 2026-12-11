@@ -1,0 +1,59 @@
+include:
+  - 'https://raw.githubusercontent.com/DieterHolvoet/gitlab-ci-deploy/master/deploy.yml'
+
+stages:
+  - build
+  - deploy
+
+composer:
+  image: chialab/php-dev:7.3
+  stage: build
+  script:
+    - composer install --no-progress --no-interaction --no-dev
+  artifacts:
+    paths:
+      - vendor/
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - vendor/
+  only:
+    changes:
+      - composer.{lock,json}
+
+theme:
+  image: node:8
+  stage: build
+  script:
+    - cd smackpack
+    - npm i
+    - npm run build
+  artifacts:
+    paths:
+      - web/resources
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - smackpack/node_modules
+  only:
+    changes:
+      - smackpack/resources/*.{scss,js}
+      - smackpack/package.json
+
+dotenv:
+  stage: build
+  environment:
+    name: staging
+  extends:
+    - .create_dotenv
+  only:
+    - staging
+
+deploy:
+  stage: deploy
+  environment:
+    name: staging
+  extends:
+    - .deploy
+  only:
+    - staging
